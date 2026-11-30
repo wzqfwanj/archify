@@ -1,0 +1,14 @@
+[Unit]
+Description=Archify 源码架构图
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/archify
+EnvironmentFile=-/opt/archify/.env
+ExecStart=/usr/bin/python3 /opt/archify/backend/archify_server.py --host 127.0.0.1 --port 8770 --dist /opt/archify/frontend/dist
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
