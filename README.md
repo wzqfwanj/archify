@@ -71,19 +71,28 @@ cd frontend && npm run build
 
 ## 部署
 
-服务器上：
+线上这一份的运行方式（都在 `deploy/` 里留了副本）：
+
+```text
+浏览器 → Caddy（跳板机，wkeeli.cn）
+        └─ wkeeli-sso 登录校验（/login，未登录 303 到登录页）
+        └─ /archify/* → https://180.76.180.249（dev 机 nginx）
+                        └─ /archify/ → 172.17.0.1:8770（本应用，systemd）→ frontend/dist
+```
+
+服务器上（dev 机）：
 
 ```bash
-git clone <repo> /opt/archify
-cd /opt/archify && cp deploy/archify.service /etc/systemd/system/ && systemctl enable --now archify
+git clone <repo> /opt/archify      # 或者直接 scp 上去
+cp deploy/archify.service /etc/systemd/system/ && systemctl enable --now archify
 
-# 设置登录账号密码（不写进仓库）
+# 可选：Basic 认证兜底（不填则只依赖站点 SSO）
 printf 'ARCHIFY_USER=你的用户名\nARCHIFY_PASSWORD=你的密码\n' > /opt/archify/.env
 chmod 600 /opt/archify/.env
 systemctl restart archify
 ```
 
-nginx（在**已经监听 80/443 的那个容器/实例**的站点配置里加，`deploy/nginx-archify.conf`）：
+nginx（dev 机已有的 443 站点里加，见 `deploy/nginx-archify.conf`）：
 
 ```nginx
 location = /archify { return 302 /archify/; }
@@ -91,13 +100,30 @@ location /archify/ {
     proxy_pass http://172.17.0.1:8770;
     proxy_set_header Host $host;
     proxy_read_timeout 300s;
+    client_max_body_size 60m;
 }
 ```
+
+Caddy（跳板机 `/etc/caddy/Caddyfile`，已加进 `wkeeli.cn` 站点块）：
+
+```caddyfile
+redir /archify /archify/ 308
+handle /archify/* {
+    reverse_proxy https://180.76.180.249 {
+        transport http { tls_insecure_skip_verify }
+    }
+}
+```
+
+登录有两层，但浏览器只会弹一次：
+
+- 站点 SSO 放行的请求会带 `X-Auth-User`，应用看到它就跳过 Basic；
+- 直接访问 8770（不经过 SSO）时，仍然要求 `.env` 里的 Basic 账号密码。
 
 之后更新：
 
 ```bash
-bash /opt/archify/deploy/deploy.sh      # git pull + 重启 + 健康检查
+bash deploy/deploy.sh      # 打包 → scp → 重启 → 健康检查（不依赖服务器访问 GitHub）
 ```
 
 ## 已知限制

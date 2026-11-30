@@ -29,6 +29,10 @@ import analyzer  # noqa: E402
 BASE_PATH = "/archify"
 MAX_BODY = analyzer.MAX_UPLOAD_BYTES + 2 * 1024 * 1024
 
+# 只信任本机 / docker 网桥来的请求：这些请求若是网关（wkeeli-sso）放行的，
+# 会带 X-Auth-User 头，就不用再弹一次 Basic 认证。
+TRUSTED_PREFIXES = ("127.0.0.1", "::1", "172.17.", "172.18.", "10.")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIST = os.path.join(os.path.dirname(HERE), "frontend", "dist")
 
@@ -100,6 +104,8 @@ class ArchifyHandler(BaseHTTPRequestHandler):
         password = self.config.get("password")
         if not user or not password:
             return True
+        if self.headers.get("X-Auth-User") and self._trusted_client():
+            return True  # 已由站点 SSO 登录
         header = self.headers.get("Authorization", "")
         if not header.startswith("Basic "):
             return False
@@ -124,6 +130,10 @@ class ArchifyHandler(BaseHTTPRequestHandler):
     def _json(self, status: int, payload: dict) -> None:
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    "application/json; charset=utf-8")
+
+    def _trusted_client(self) -> bool:
+        host = (self.client_address[0] or "").split("%")[0]
+        return any(host == prefix or host.startswith(prefix) for prefix in TRUSTED_PREFIXES)
 
     def _deny(self) -> None:
         self._send(401, "需要登录".encode("utf-8"), "text/plain; charset=utf-8",

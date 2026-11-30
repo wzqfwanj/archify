@@ -37,7 +37,7 @@ python -m unittest discover -s backend/tests -t backend -v                     #
 3. **只在内存里解包**：不把压缩包写盘；必须挡住 `../` 越界路径（`_safe_name`）与超大文件。
 4. **模块数量有上限**：`MAX_NODES / MAX_GROUPS / MAX_PER_GROUP` 控制可读性，聚合出来的「其余」节点不参与循环依赖结论。
 5. **接口契约**：`POST /api/analyze` 返回 `{ ok, graph }`，错误返回 `{ ok:false, error:<中文> }`；不要改字段名而不改前端。
-6. **认证在服务端**：Basic 认证由 `archify_server.py` 校验，凭据放服务器 `.env`，**不能进仓库**。
+6. **认证在服务端**：Basic 认证由 `archify_server.py` 校验，凭据放服务器 `.env`，**不能进仓库**；站点 SSO 放行的请求（来自可信网段且带 `X-Auth-User`）跳过 Basic，避免二次登录。
 7. **`<title>` 与 `<h1>` 都是「Archify 架构图」**，副标题一句话说明用途。
 
 ## 验收清单（交付前逐条自测）
